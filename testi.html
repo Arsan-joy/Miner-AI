@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Geotech Surrogate Workbench — Prediksi FK Lereng (Hoek-Brown)</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-badge">HB-FK</div>
+      <div>
+        <h1>Slope Stability Surrogate Workbench</h1>
+        <p class="subtitle">Prediksi Kuantil Faktor Keamanan (FK) Lereng Batuan — Kriteria Generalized Hoek-Brown</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <span id="activeModelTag" class="meta-pill" title="Sumber artefak model aktif">Model: Default Calibrated v1.0</span>
+      <button type="button" id="btnDownloadTemplate" class="btn btn-secondary btn-sm" title="Unduh template CSV 8 parameter">
+        Unduh Template CSV
+      </button>
+      <label for="jsonBundleInput" class="btn btn-primary btn-sm file-btn" title="Unggah model_bundle.json hasil ekspor Python">
+        Muat Model JSON
+        <input type="file" id="jsonBundleInput" accept=".json" hidden />
+      </label>
+    </div>
+  </header>
+
+  <!-- Navigation Tabs -->
+  <nav class="nav-tabs" role="tablist">
+    <button class="tab-btn active" data-tab="tab-single" role="tab">1. Prediksi Tunggal &amp; Sensitivitas</button>
+    <button class="tab-btn" data-tab="tab-batch" role="tab">2. Prediksi Batch (CSV)</button>
+    <button class="tab-btn" data-tab="tab-eval" role="tab">3. Evaluasi Model (5-Fold CV)</button>
+    <button class="tab-btn" data-tab="tab-shap" role="tab">4. Interpretasi SHAP</button>
+    <button class="tab-btn" data-tab="tab-design" role="tab">5. Slope Design Curve</button>
+  </nav>
+
+  <main class="container">
+    <!-- =========================================================
+         TAB 1: PREDIKSI TUNGGAL & SENSITIVITAS LOKAL
+         ========================================================= -->
+    <section id="tab-single" class="tab-panel active">
+      <div class="grid-single">
+        <!-- Kolom Kiri: Input 8 Parameter Hoek-Brown -->
+        <aside class="card input-card">
+          <div class="card-header">
+            <div>
+              <h2>Parameter Input Geometri &amp; Massa Batuan</h2>
+              <p class="card-desc">Kriteria Generalized Hoek-Brown (8 Variabel)</p>
+            </div>
+            <button type="button" id="btnResetParams" class="btn btn-ghost btn-xs">Reset Default</button>
+          </div>
+
+          <!-- Preset Cepat -->
+          <div class="preset-bar">
+            <span class="preset-label">Preset Cepat:</span>
+            <button type="button" class="preset-chip" data-preset="moderate">Batuan Sedang (Aman)</button>
+            <button type="button" class="preset-chip" data-preset="critical">Curam Terganggu (Kritis)</button>
+            <button type="button" class="preset-chip" data-preset="massive">Batuan Masif (Tinggi)</button>
+          </div>
+
+          <form id="singleParamForm" class="param-list" autocomplete="off">
+            <!-- 1. GSI -->
+            <div class="param-item">
+              <div class="param-top">
+                <label for="inp_GSI"><strong>GSI</strong> — Geological Strength Index</label>
+                <span class="unit-tag">- (5–100)</span>
+              </div>
+              <div class="param-controls">
+                <input type="range" id="rng_GSI" min="5" max="100" step="1" value="45" />
+                <input type="number" id="inp_GSI" name="GSI" min="5" max="100" step="0.5" value="45" required />
+              </div>
+              <small class="param-hint">Kualitas struktur &amp; kondisi diskontinuitas massa batuan</small>
+            </div>
+
+            <!-- 2. UCS -->
+            <div class="param-item">
+              <div class="param-top">
+                <label for="inp_UCS"><strong>UCS (&sigma;<sub>ci</sub>)</strong> — Kuat Tekan Uniaksial</label>
+                <span class="unit-tag">MPa</span>
+              </div>
+              <div class="param-controls">
+                <input type="range" id="rng_UCS" min="1" max="250" step="1" value="35" />
+                <input type="number" id="inp_UCS" name="UCS" min="1" max="300" step="0.5" value="35" required />
+              </div>
+              <small class="param-hint">Kuat tekan batuan utuh (intact rock)</small>
+            </div>
+
+            <!-- 3. mi -->
+            <div class="param-item">
+              <div class="param-top">
+                <label for="inp_mi"><strong>m<sub>i</sub></strong> — Konstanta Material Hoek-Brown</label>
+                <span class="unit-tag">- (4–35)</span>
+              </div>
+              <div class="param-controls">
+                <input type="range" id="rng_mi" min="4" max="35" step="0.5" value="12" />
+                <input type="number" id="inp_mi" name="mi" min="2" max="40" step="0.5" value="12" required />
+              </div>
+              <small class="param-hint">Karakteristik friksional batuan utuh berdasarkan litologi</small>
+            </div>
+
+            <!-- 4. y (gamma) -->
+            <div class="param-item">
+              <div class="param-top">
+                <label for="inp_y"><strong>y (&gamma;)</strong> — Berat Jenis Batuan</label>
+                <span class="unit-tag">kN/m&sup3;</span>
+              </div>
+              <div class="param-controls">
+                <input type="range" id="rng_y" min="18" max="30" step="0.1" value="24.5" />
+                <input type="number" id="inp_y" name="y" min="15" max="35" step="0.1" value="24.5" required />
+              </div>
+              <small class="param-hint">Unit weight massa batuan untuk perhitungan tegangan vertikal</small>
+            </div>
+
+            <!-- 5. D -->
+            <div class="param-item">
+              <div class="param-top">
+                <label for="inp_D"><strong>D</strong> — Faktor Gangguan (Disturbance)</label>
+                <span class="unit-tag">- (0,0–1,0)</span>
+              </div>
+              <div class="param-controls">
+                <input type="range" id="rng_D" min="0" max="1" step="0.05" value="0.5" />
+                <input type="number" id="inp_D" name="D" min="0" max="1" step="0.01" value="0.5" required />
+              </div>
+              <small class="param-hint">0 = penggalian mekanis hati-hati; 0,7–1,0 = peledakan intensif</small>
+            </div>
+
+            <!-- 6. ru -->
+            <div class="param-item">
+              <div class="param-top">
+                <label for="inp_ru"><strong>r<sub>u</sub></strong> — Rasio Tekanan Pori</label>
+                <span class="unit-tag">- (0,0–0,5)</span>
+              </div>
+              <div class="param-controls">
+                <input type="range" id="rng_ru" min="0" max="0.5" step="0.01" value="0.20" />
+                <input type="number" id="inp_ru" name="ru" min="0" max="0.6" step="0.01" value="0.20" required />
+              </div>
+              <small class="param-hint">0 = lereng kering; 0,5 = kondisi jenuh air penuh</small>
+            </div>
+
+            <!-- 7. H -->
+            <div class="param-item">
+              <div class="param-top">
+                <label for="inp_H"><strong>H</strong> — Tinggi Lereng</label>
+                <span class="unit-tag">m</span>
+              </div>
+              <div class="param-controls">
+                <input type="range" id="rng_H" min="5" max="200" step="1" value="30" />
+                <input type="number" id="inp_H" name="H" min="2" max="400" step="0.5" value="30" required />
+              </div>
+              <small class="param-hint">Tinggi vertikal keseluruhan jenjang/lereng tambang atau galian</small>
+            </div>
+
+            <!-- 8. alpha -->
+            <div class="param-item">
+              <div class="param-top">
+                <label for="inp_alpha"><strong>&alpha;</strong> — Sudut Kemiringan Lereng</label>
+                <span class="unit-tag">&deg; (derajat)</span>
+              </div>
+              <div class="param-controls">
+                <input type="range" id="rng_alpha" min="20" max="85" step="0.5" value="50" />
+                <input type="number" id="inp_alpha" name="alpha" min="10" max="89" step="0.5" value="50" required />
+              </div>
+              <small class="param-hint">Kemiringan permukaan lereng (overall slope angle)</small>
+            </div>
+          </form>
+        </aside>
+
+        <!-- Kolom Kanan: Hasil Prediksi 3 Model & Grafik -->
+        <div class="results-stack">
+          <!-- Banner Status Desain Utama -->
+          <div id="designStatusBanner" class="status-banner status-safe">
+            <div class="status-main">
+              <span id="statusBadge" class="status-pill">MEMENUHI KRITERIA (FK &ge; 1,30)</span>
+              <h2 id="statusHeadline">Median Konsensus FK (P50) = 1,36</h2>
+              <p id="statusSubtext">Seluruh model menunjukkan median di atas ambang desain 1,30. Perhatikan batas bawah P10 untuk risiko ketidakpastian geologi.</p>
+            </div>
+            <div class="status-kpi">
+              <div class="kpi-box">
+                <span class="kpi-label">Ambang Desain</span>
+                <strong class="kpi-val">FK &ge; 1,30</strong>
+              </div>
+              <div class="kpi-box">
+                <span class="kpi-label">Rentang P10–P90 Rata-rata</span>
+                <strong id="kpiRange" class="kpi-val">1,25 – 1,48</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kartu Perbandingan 3 Model -->
+          <div class="model-cards-grid" id="modelPredictionCards">
+            <!-- Diisi dinamis oleh script.js -->
+          </div>
+
+          <!-- Tabel Ringkasan Prediksi Kuantil -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Tabel Perbandingan Prediksi Kuantil Faktor Keamanan (FK)</h3>
+                <p class="card-desc">Nilai FK &lt; 1,30 ditandai merah sebagai tidak memenuhi kriteria kestabilan lereng</p>
+              </div>
+              <span id="inferenceLatency" class="meta-pill">Waktu inferensi: 0,4 ms</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="singleResultTable">
+                <thead>
+                  <tr>
+                    <th>Model Surrogate</th>
+                    <th class="num">Kuantil P10 (Batas Bawah)</th>
+                    <th class="num">Kuantil P50 (Median)</th>
+                    <th class="num">Kuantil P90 (Batas Atas)</th>
+                    <th class="num">Lebar Interval (P90&minus;P10)</th>
+                    <th>Status Kriteria (FK &ge; 1,30)</th>
+                  </tr>
+                </thead>
+                <tbody id="singleResultBody">
+                  <!-- Diisi dinamis -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Dua Grafik Berdampingan: Interval Kuantil & Sensitivitas Lokal -->
+          <div class="charts-two-col">
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Distribusi Kuantil P10–P50–P90 per Model</h3>
+                  <p class="card-desc">Garis merah putus-putus menunjukkan ambang batas desain FK = 1,30</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-xs export-png-btn" data-canvas="canvasQuantileCompare">PNG</button>
+              </div>
+              <div class="canvas-box">
+                <canvas id="canvasQuantileCompare"></canvas>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3>Sensitivitas Lokal (&Delta;FK pada Variasi &plusmn;20%)</h3>
+                  <p class="card-desc">Pengaruh perubahan tiap parameter terhadap FK P50 pada geometri aktif</p>
+                </div>
+                <button type="button" class="btn btn-ghost btn-xs export-png-btn" data-canvas="canvasLocalSensitivity">PNG</button>
+              </div>
+              <div class="canvas-box">
+                <canvas id="canvasLocalSensitivity"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 2: PREDIKSI BATCH (CSV)
+         ========================================================= -->
+    <section id="tab-batch" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Prediksi Batch Geometri Lereng (CSV / Excel Export)</h2>
+            <p class="card-desc">Unggah file CSV berisi kolom: <code>GSI, UCS, mi, y, D, ru, H, alpha</code> (mendukung pemisah koma <code>,</code> dan titik koma <code>;</code>)</p>
+          </div>
+          <div class="btn-group">
+            <button type="button" id="btnLoadSampleBatch" class="btn btn-secondary btn-sm">Muat Contoh Data (12 Lereng)</button>
+            <label for="batchCsvInput" class="btn btn-primary btn-sm file-btn">
+              Unggah File CSV
+              <input type="file" id="batchCsvInput" accept=".csv,.txt" hidden />
+            </label>
+          </div>
+        </div>
+
+        <!-- Dropzone -->
+        <div id="batchDropzone" class="dropzone">
+          <p><strong>Tarik &amp; lepas file CSV di sini</strong> atau klik tombol <em>Unggah File CSV</em> di atas.</p>
+          <small>Untuk file Excel (.xlsx), simpan terlebih dahulu sebagai <strong>CSV (Comma delimited)</strong> atau gunakan data contoh bawaan.</small>
+        </div>
+
+        <!-- Ringkasan Hasil Batch -->
+        <div id="batchSummaryBar" class="batch-summary hidden">
+          <div class="stat-pill">
+            <span>Total Geometri</span>
+            <strong id="batchTotalCount">0</strong>
+          </div>
+          <div class="stat-pill stat-safe">
+            <span>Memenuhi (FK P50 &ge; 1,30)</span>
+            <strong id="batchSafeCount">0</strong>
+          </div>
+          <div class="stat-pill stat-danger">
+            <span>Tidak Memenuhi (FK P50 &lt; 1,30)</span>
+            <strong id="batchUnsafeCount">0</strong>
+          </div>
+          <div class="batch-actions">
+            <select id="batchFilterSelect" class="select-sm" aria-label="Filter hasil batch">
+              <option value="all">Tampilkan Semua Baris</option>
+              <option value="unsafe">Hanya Tidak Memenuhi (FK &lt; 1,30)</option>
+              <option value="safe">Hanya Memenuhi (FK &ge; 1,30)</option>
+            </select>
+            <select id="csvDelimiterSelect" class="select-sm" title="Pemisah kolom CSV unduhan">
+              <option value=",">CSV Standar (,)</option>
+              <option value=";">CSV Excel Indonesia (;)</option>
+            </select>
+            <button type="button" id="btnExportBatchCsv" class="btn btn-primary btn-sm">Unduh Hasil (.CSV)</button>
+          </div>
+        </div>
+
+        <div id="batchWarningBox" class="alert-warning hidden"></div>
+
+        <div class="table-wrap batch-table-wrap">
+          <table class="data-table" id="batchResultTable">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th class="num">GSI</th>
+                <th class="num">UCS (MPa)</th>
+                <th class="num">m<sub>i</sub></th>
+                <th class="num">y (kN/m&sup3;)</th>
+                <th class="num">D</th>
+                <th class="num">r<sub>u</sub></th>
+                <th class="num">H (m)</th>
+                <th class="num">&alpha; (&deg;)</th>
+                <th class="num">QRF P10 / P50 / P90</th>
+                <th class="num">XGB P10 / P50 / P90</th>
+                <th class="num">MLP P10 / P50 / P90</th>
+                <th>Status Desain</th>
+              </tr>
+            </thead>
+            <tbody id="batchResultBody">
+              <tr>
+                <td colspan="13" class="empty-cell">Belum ada data batch dimuat. Klik <strong>Muat Contoh Data</strong> atau unggah file CSV Anda.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 3: EVALUASI MODEL (5-FOLD CROSS VALIDATION)
+         ========================================================= -->
+    <section id="tab-eval" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Perbandingan Metrik Validasi Silang 5-Fold (5-Fold CV)</h2>
+            <p class="card-desc">Evaluasi akurasi titik (P50) dan kalibrasi interval kuantil (P10–P90, cakupan nominal target = 80%)</p>
+          </div>
+          <div class="btn-group">
+            <label for="evalFoldFilter" class="inline-label">Tampilan Fold:</label>
+            <select id="evalFoldFilter" class="select-sm">
+              <option value="summary">Ringkasan Rata-rata &plusmn; SD (5-Fold)</option>
+              <option value="all_folds">Semua Fold (Fold 1 – Fold 5)</option>
+              <option value="1">Fold 1</option>
+              <option value="2">Fold 2</option>
+              <option value="3">Fold 3</option>
+              <option value="4">Fold 4</option>
+              <option value="5">Fold 5</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" id="evalMetricsTable">
+            <thead>
+              <tr>
+                <th>Model Surrogate</th>
+                <th>Fold</th>
+                <th class="num">R&sup2; (Koef. Determinasi)</th>
+                <th class="num">RMSE (FK)</th>
+                <th class="num">MAE (FK)</th>
+                <th class="num">PICP (P10–P90)</th>
+                <th>Catatan Kalibrasi Interval</th>
+              </tr>
+            </thead>
+            <tbody id="evalMetricsBody">
+              <!-- Diisi dinamis -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="charts-two-col">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Perbandingan R&sup2; &amp; PICP Antar Model</h3>
+              <p class="card-desc">Garis putus-putus menunjukkan target cakupan PICP = 0,80 (80%)</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-xs export-png-btn" data-canvas="canvasEvalAccuracy">PNG</button>
+          </div>
+          <div class="canvas-box">
+            <canvas id="canvasEvalAccuracy"></canvas>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h3>Stabilitas Error (RMSE &amp; MAE) per Fold</h3>
+              <p class="card-desc">Konsistensi generalisasi model di seluruh 5 partisi validasi silang</p>
+            </div>
+            <button type="button" class="btn btn-ghost btn-xs export-png-btn" data-canvas="canvasEvalFolds">PNG</button>
+          </div>
+          <div class="canvas-box">
+            <canvas id="canvasEvalFolds"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 4: INTERPRETASI SHAP
+         ========================================================= -->
+    <section id="tab-shap" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Interpretasi Model Berbasis SHAP (SHapley Additive exPlanations)</h2>
+            <p class="card-desc">Kontribusi masing-masing parameter Hoek-Brown terhadap prediksi FK P50</p>
+          </div>
+          <div class="btn-group">
+            <label for="shapModelSelect" class="inline-label">Pilih Model:</label>
+            <select id="shapModelSelect" class="select-sm">
+              <option value="qrf">Quantile Random Forest (QRF)</option>
+              <option value="xgboost">XGBoost Quantile</option>
+              <option value="mlp">MLP Quantile</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="charts-two-col">
+          <div class="card inner-card">
+            <div class="card-header">
+              <div>
+                <h3>SHAP Feature Importance (Mean |SHAP Value|)</h3>
+                <p class="card-desc">Peringkat pengaruh rata-rata absolut terhadap perubahan FK</p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-xs export-png-btn" data-canvas="canvasShapBar">PNG</button>
+            </div>
+            <div class="canvas-box canvas-tall">
+              <canvas id="canvasShapBar"></canvas>
+            </div>
+          </div>
+
+          <div class="card inner-card">
+            <div class="card-header">
+              <div>
+                <h3>SHAP Beeswarm Summary Plot</h3>
+                <p class="card-desc">Warna titik menunjukkan nilai parameter: <span class="dot-low">Rendah</span> &rarr; <span class="dot-high">Tinggi</span></p>
+              </div>
+              <button type="button" class="btn btn-ghost btn-xs export-png-btn" data-canvas="canvasShapBeeswarm">PNG</button>
+            </div>
+            <div class="canvas-box canvas-tall">
+              <canvas id="canvasShapBeeswarm"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div id="shapInsightBox" class="insight-callout">
+          <!-- Ringkasan interpretasi geoteknik otomatis -->
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TAB 5: SLOPE DESIGN CURVE
+         ========================================================= -->
+    <section id="tab-design" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Slope Design Curve — Analisis Kombinasi Tinggi (H) &amp; Sudut Lereng (&alpha;)</h2>
+            <p class="card-desc">Menggunakan parameter massa batuan aktif dari Tab 1 (GSI, UCS, m<sub>i</sub>, y, D, r<sub>u</sub>) dengan batas kriteria desain <strong>FK &ge; 1,30</strong></p>
+          </div>
+          <div class="btn-group">
+            <select id="designModelSelect" class="select-sm" aria-label="Pilih model untuk design curve">
+              <option value="qrf">Model: QRF (Quantile Random Forest)</option>
+              <option value="xgboost">Model: XGBoost Quantile</option>
+              <option value="mlp">Model: MLP Quantile</option>
+            </select>
+            <select id="designModeSelect" class="select-sm" aria-label="Pilih jenis grafik desain">
+              <option value="fk_vs_alpha">Kurva FK vs Sudut Lereng (&alpha;) per Variasi H</option>
+              <option value="fk_vs_height">Kurva FK vs Tinggi Lereng (H) per Variasi &alpha;</option>
+              <option value="contour_2d">Peta Zona Desain 2D (H vs &alpha;) dengan Kontur FK = 1,30</option>
+            </select>
+            <button type="button" class="btn btn-ghost btn-xs export-png-btn" data-canvas="canvasDesignCurve">PNG</button>
+          </div>
+        </div>
+
+        <div id="designActiveContext" class="context-strip">
+          <!-- Menampilkan parameter massa batuan aktif yang dikunci untuk kurva desain -->
+        </div>
+
+        <div class="canvas-box canvas-design">
+          <canvas id="canvasDesignCurve"></canvas>
+        </div>
+
+        <div class="design-legend-note">
+          <span><i class="legend-line safe-line"></i> Zona Memenuhi Kriteria (FK &ge; 1,30)</span>
+          <span><i class="legend-line thresh-line"></i> Ambang Desain Kritis (FK = 1,30)</span>
+          <span><i class="legend-dot curr-dot"></i> Titik Desain Geometri Aktif Saat Ini</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Tooltip Interaktif untuk Seluruh Canvas -->
+  <div id="chartTooltip" class="chart-tooltip hidden"></div>
+
+  <!-- Memuat data model bawaan secara sinkron (mendukung file:// tanpa CORS) -->
+  <script src="data/default_data.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
